@@ -47,7 +47,7 @@ The app is exported as a static site (`output: "export"` in `next.config.ts`) an
 
 Every push to `main` (or a manual run of the **Deploy to GitHub Pages** workflow) builds the site and publishes it. Production builds are served from the `/christmas-photobooth/` sub-path via `basePath`; `npm run dev` still runs at the root.
 
-One-time setup: the workflow asks GitHub to enable Pages automatically. If that step is ever rejected, open **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**, then re-run the workflow.
+One-time setup is already done: **Settings → Pages → Source** is set to **GitHub Actions**. If the setting is ever changed, set it back and re-run the workflow.
 
 ## Privacy & camera lifecycle
 
