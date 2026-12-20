@@ -4,3 +4,6 @@ out
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+
+# Keep the local project notes out of the public repository
+README.md
