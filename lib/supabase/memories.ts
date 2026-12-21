@@ -36,6 +36,8 @@ export interface SaveMemoryInput {
   footer: string;
   createdAt: number;
   userId: string;
+  /** Gallery scope of the signed-in account; the DB enforces it again via RLS. */
+  space: string;
   onProgress?: (progress: number) => void;
 }
 
@@ -162,6 +164,7 @@ export async function saveMemory(
         filter_id: input.filterId,
         filter_name: FILTER_MAP[input.filterId].name,
         caption: input.footer.trim() || null,
+        space: input.space,
         user_id: input.userId,
         created_at: new Date(input.createdAt).toISOString(),
       })
@@ -189,11 +192,15 @@ export async function saveMemory(
   }
 }
 
-/** Newest memories first. */
-export async function listMemories(supabase: SupabaseClient): Promise<CloudMemoryRow[]> {
+/** Newest memories first, scoped to the signed-in member's gallery space. */
+export async function listMemories(
+  supabase: SupabaseClient,
+  space: string,
+): Promise<CloudMemoryRow[]> {
   const { data, error } = await supabase
     .from("photos")
     .select("*")
+    .eq("space", space)
     .order("created_at", { ascending: false });
 
   if (error) {

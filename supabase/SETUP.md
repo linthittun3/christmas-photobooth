@@ -13,13 +13,23 @@ and **anon / publishable key**; the service-role key never leaves Supabase.
 1. Open **SQL Editor → New query**.
 2. Paste the entire contents of [`supabase/schema.sql`](./schema.sql) and click **Run**.
 3. This creates:
-   - `public.couple_members` — the two-account allowlist.
-   - `public.photos` — metadata for every saved keepsake (newest first).
-   - `public.is_couple_member()` — security-definer helper used by all policies.
+   - `public.couple_members` — the allowlist, with a `space` column that decides
+     which private gallery each account belongs to.
+   - `public.photos` — metadata for every saved keepsake (newest first), also
+     tagged with `space`.
+   - `public.is_couple_member()`, `public.current_space()` and
+     `public.can_access_memory_object()` — security-definer helpers used by all
+     photo and storage policies.
    - The **private** bucket `couple-memories` (32 MB limit, JPEG/PNG only) with
-     select / insert / update / delete policies for allowlisted members only.
+     space-scoped select / insert / update / delete policies.
 4. In **Storage → Buckets**, confirm `couple-memories` is listed and marked
    **Private** (`Public = false`).
+
+> **Upgrading an existing project:** re-run the updated `supabase/schema.sql`.
+> It is idempotent and adds `space` to both tables (existing couple accounts
+> and existing memories become `space = 'couple'`), updates the RLS and Storage
+> policies, and grants execute on the new helper functions. Then isolate the
+> individual account with the SQL shown in [Adding an individual account](#adding-an-individual-account-private-gallery).
 
 ## 3. Configure Authentication
 
@@ -59,14 +69,50 @@ from auth.users
 where email = 'partner@example.com'
 on conflict (user_id) do nothing;
 
-select user_id, email, display_name, created_at from public.couple_members;
+select user_id, email, display_name, space, created_at from public.couple_members;
 ```
 
-You should see exactly two rows. To revoke someone's access later:
+You should see exactly two rows, both with `space = 'couple'` — they share one
+gallery. To revoke someone's access later:
 
 ```sql
 delete from public.couple_members where email = 'someone@example.com';
 ```
+
+### Adding an individual account (private gallery)
+
+An extra account can be given its **own isolated gallery**. Accounts with the
+same `space` share photos; an account with a unique `space` sees, saves and
+deletes only its own photos. Storage objects are isolated the same way, even
+against direct API calls.
+
+1. **Authentication → Users → Add user → Create new user** (tick **Auto
+   Confirm User**).
+2. In **SQL Editor**, run:
+
+   ```sql
+   insert into public.couple_members (user_id, email, display_name, space)
+   select id, email, 'Individual', 'solo-' || id::text
+   from auth.users
+   where email = 'individual@example.com'
+   on conflict (user_id) do update
+     set space = excluded.space;
+   ```
+
+   If the account is already in `couple_members`, convert it instead:
+
+   ```sql
+   update public.couple_members
+   set space = 'solo-' || user_id::text
+   where email = 'individual@example.com';
+   ```
+
+3. Sign in with that account. Its gallery starts empty and shows only photos it
+   saves; the couple accounts never see those photos, and vice versa.
+
+> The couple accounts keep the default `space = 'couple'`. Do not give the
+> individual account the value `'couple'` unless you want it to share the
+> couple gallery. Existing memories stay in the couple gallery.
 
 ## 6. Copy the public API credentials
 
@@ -116,15 +162,23 @@ in with one of the allowlisted accounts.
   grant select, insert, update, delete on table public.photos to authenticated;
   revoke all on function public.is_couple_member() from public, anon;
   grant execute on function public.is_couple_member() to authenticated;
+  revoke all on function public.current_space() from public, anon;
+  grant execute on function public.current_space() to authenticated;
+  revoke all on function public.can_access_memory_object(text) from public, anon;
+  grant execute on function public.can_access_memory_object(text) to authenticated;
   ```
+
+- **Something about `space` is missing after upgrading** — re-run the updated
+  `supabase/schema.sql`; it adds the `space` columns, new helper functions and
+  updated policies. Then refresh the site and sign in again.
 
 - **“This account isn’t on the couple allowlist yet”** — make sure the signed-in user’s UUID has a row in `public.couple_members`:
 
   ```sql
-  select user_id, email, display_name from public.couple_members;
+  select user_id, email, display_name, space from public.couple_members;
   ```
 
-- **`row-level security policy` errors while saving** — confirm the signed-in user is in `couple_members` and that `couple-memories` is a **Private** bucket with the policies from `schema.sql`.
+- **`row-level security policy` errors while saving** — confirm the signed-in user is in `couple_members`, that its `space` matches its gallery, and that `couple-memories` is a **Private** bucket with the policies from `schema.sql`.
 
 ## 9. Quick verification checklist
 
@@ -135,8 +189,10 @@ in with one of the allowlisted accounts.
       shows, then a success toast appears.
 - [ ] Do the same for a 4-photo strip.
 - [ ] Gallery shows the new memories newest first; preview and download work.
-- [ ] Open the site on another browser/phone, sign in with the other account,
-      and see the same memories.
+- [ ] Open the site on another browser/phone, sign in with the other couple
+      account, and see the same memories.
+- [ ] Sign in with the individual account: its gallery is empty of couple
+      memories, and anything it saves is invisible to the couple accounts.
 - [ ] Delete a memory → it disappears from every device and from
       **Storage → couple-memories**.
 - [ ] `Storage → couple-memories` is private; opening a raw object URL without a

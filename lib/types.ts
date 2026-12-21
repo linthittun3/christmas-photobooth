@@ -42,6 +42,8 @@ export interface CloudMemoryRow {
   filter_id: string | null;
   filter_name: string | null;
   caption: string | null;
+  /** Shared gallery scope: members with the same space see the same photos. */
+  space: string;
   user_id: string;
   created_at: string;
 }

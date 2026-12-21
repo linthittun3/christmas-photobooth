@@ -47,7 +47,7 @@ export default function ChristmasApp() {
 
   /* ------------------------------ Cloud state ------------------------------ */
   const auth = useAuth();
-  const memories = useMemories(auth.status === "member");
+  const memories = useMemories(auth.status === "member", auth.space);
   const [isSaving, setIsSaving] = useState(false);
   const [saveProgress, setSaveProgress] = useState<number | null>(null);
   const [savedKeys, setSavedKeys] = useState<Record<string, true>>({});
@@ -77,6 +77,11 @@ export default function ChristmasApp() {
   const runRef = useRef<{ cancelled: boolean } | null>(null);
 
   const music = useChristmasMusic();
+
+  // A different account (or gallery space) has its own saved-keepsake state.
+  useEffect(() => {
+    setSavedKeys({});
+  }, [auth.userId, auth.space]);
 
   /* --------------------------------- Toast --------------------------------- */
   const notify = useCallback((message: string, tone: "success" | "error" = "success") => {
@@ -546,7 +551,7 @@ export default function ChristmasApp() {
       return;
     }
 
-    if (auth.status !== "member" || !auth.userId) {
+    if (auth.status !== "member" || !auth.userId || !auth.space) {
       setLoginReturn("studio");
       navigate("login");
       notify("Sign in to save this keepsake to Our Memories.");
@@ -558,6 +563,9 @@ export default function ChristmasApp() {
       notify("Cloud saving isn’t available right now. Please try again.", "error");
       return;
     }
+
+    const space = auth.space;
+    const userId = auth.userId;
 
     const key = stripKeepsake
       ? `strip:${activeStripPhotos[0].stripId}:${activeStripPhotos.map((photo) => photo.createdAt).join("|")}`
@@ -587,7 +595,8 @@ export default function ChristmasApp() {
         filterId: filter,
         footer: caption,
         createdAt,
-        userId: auth.userId,
+        userId,
+        space,
         onProgress: (progress) => setSaveProgress(progress),
       });
 
@@ -615,6 +624,7 @@ export default function ChristmasApp() {
     activeSinglePhoto,
     auth.status,
     auth.userId,
+    auth.space,
     navigate,
     notify,
     savedKeys,

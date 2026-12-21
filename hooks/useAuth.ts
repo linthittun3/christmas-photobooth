@@ -17,6 +17,8 @@ export interface UseAuthResult {
   status: AuthStatus;
   email: string | null;
   userId: string | null;
+  /** Gallery scope (e.g. "couple" shared, or "solo-…" for a private gallery). */
+  space: string | null;
   /** Explanation shown on the login card (e.g. not on the allowlist). */
   message: string | null;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
@@ -32,6 +34,7 @@ export function useAuth(): UseAuthResult {
   );
   const [email, setEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [space, setSpace] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
@@ -57,6 +60,7 @@ export function useAuth(): UseAuthResult {
         if (mountedRef.current) {
           setEmail(null);
           setUserId(null);
+          setSpace(null);
         }
         return;
       }
@@ -68,6 +72,7 @@ export function useAuth(): UseAuthResult {
         updateStatus("unauthorized");
         setEmail(session.user.email ?? null);
         setUserId(null);
+        setSpace(null);
         setMessage(membership.error ? "We couldn’t verify your invite just now. Please sign in again." : NOT_INVITED);
         await supabase.auth.signOut();
         return;
@@ -76,6 +81,7 @@ export function useAuth(): UseAuthResult {
       updateStatus("member");
       setEmail(session.user.email ?? null);
       setUserId(session.user.id);
+      setSpace(membership.space);
       setMessage(null);
     },
     [updateStatus],
@@ -149,12 +155,14 @@ export function useAuth(): UseAuthResult {
         setMessage(nextMessage);
         setEmail(data.user.email ?? null);
         setUserId(null);
+        setSpace(null);
         return { error: nextMessage };
       }
 
       updateStatus("member");
       setEmail(data.user.email ?? emailInput.trim());
       setUserId(data.user.id);
+      setSpace(membership.space);
       setMessage(null);
       return { error: null };
     },
@@ -168,9 +176,10 @@ export function useAuth(): UseAuthResult {
     if (mountedRef.current) {
       setEmail(null);
       setUserId(null);
+      setSpace(null);
       setMessage(null);
     }
   }, [updateStatus]);
 
-  return { status, email, userId, message, signIn, signOut };
+  return { status, email, userId, space, message, signIn, signOut };
 }

@@ -20,21 +20,23 @@ export interface UseMemoriesResult {
 }
 
 /**
- * Loads the shared couple collection from Supabase. Every load re-signs the
- * private object URLs, so the gallery keeps working after the previous URLs
- * expire. Only enabled once the signed-in account is on the allowlist.
+ * Loads the signed-in member's gallery space from Supabase. Every load
+ * re-signs the private object URLs, so the gallery keeps working after the
+ * previous URLs expire. Only enabled once the account is allowlisted and its
+ * gallery space is known.
  */
-export function useMemories(enabled: boolean): UseMemoriesResult {
+export function useMemories(enabled: boolean, space: string | null): UseMemoriesResult {
   const [rows, setRows] = useState<CloudMemoryRow[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [status, setStatus] = useState<GalleryStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
+  const active = enabled && Boolean(space);
 
   const reload = useCallback(
     async (options?: { quiet?: boolean }) => {
       const supabase = getSupabase();
-      if (!supabase || !enabled) {
+      if (!supabase || !active || !space) {
         setRows([]);
         setPhotos([]);
         setStatus("idle");
@@ -48,7 +50,7 @@ export function useMemories(enabled: boolean): UseMemoriesResult {
       setError(null);
 
       try {
-        const nextRows = await listMemories(supabase);
+        const nextRows = await listMemories(supabase, space);
         const paths = nextRows.flatMap((row) => [
           row.storage_path,
           ...(row.original_paths ?? []),
@@ -70,11 +72,11 @@ export function useMemories(enabled: boolean): UseMemoriesResult {
         setStatus("error");
       }
     },
-    [enabled],
+    [active, space],
   );
 
   useEffect(() => {
-    if (!enabled) {
+    if (!active) {
       requestRef.current += 1;
       setRows([]);
       setPhotos([]);
@@ -83,7 +85,7 @@ export function useMemories(enabled: boolean): UseMemoriesResult {
       return;
     }
     void reload();
-  }, [enabled, reload]);
+  }, [active, reload]);
 
   return { rows, photos, status, error, reload };
 }

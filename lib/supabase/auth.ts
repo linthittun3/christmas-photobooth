@@ -2,12 +2,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface MembershipResult {
   member: boolean;
+  /** Gallery scope from `couple_members.space` (e.g. "couple" or "solo-…"). */
+  space: string | null;
   error: string | null;
 }
 
 /**
  * Checks the explicit allowlist. RLS only lets a signed-in user read their own
- * `couple_members` row, so this cannot be used to discover the other account.
+ * `couple_members` row, so this cannot be used to discover other accounts.
  */
 export async function checkCoupleMembership(
   supabase: SupabaseClient,
@@ -15,16 +17,23 @@ export async function checkCoupleMembership(
 ): Promise<MembershipResult> {
   const { data, error } = await supabase
     .from("couple_members")
-    .select("user_id")
+    .select("user_id, space")
     .eq("user_id", userId)
     .maybeSingle();
 
   if (error) {
     console.error("Couple membership check failed:", error.message);
-    return { member: false, error: error.message };
+    return { member: false, space: null, error: error.message };
   }
 
-  return { member: Boolean(data), error: null };
+  const space =
+    data && typeof (data as { space?: unknown }).space === "string"
+      ? (data as { space: string }).space
+      : data
+        ? "couple"
+        : null;
+
+  return { member: Boolean(data), space, error: null };
 }
 
 /** Turns Supabase auth errors into warm, non-technical copy. */
