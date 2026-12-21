@@ -50,7 +50,7 @@ const STEPS = [
     number: "03",
     title: "Keep it forever",
     description:
-      "Download crisp, high-resolution PNG keepsakes straight to your device. Nothing ever leaves this browser.",
+      "Download crisp, high-resolution PNG keepsakes straight to your device — or save them to Our Memories to revisit together on any device.",
     icon: Download,
   },
 ];

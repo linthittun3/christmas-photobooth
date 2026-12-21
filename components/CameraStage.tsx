@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Camera,
   CameraOff,
+  Check,
   CircleAlert,
   Download,
   Heart,
@@ -46,6 +47,10 @@ interface CameraStageProps {
   flashKey: number;
   heartsKey: number;
   isDownloading: boolean;
+  isSaving: boolean;
+  saveProgress: number | null;
+  saved: boolean;
+  cloudReady: boolean;
   onCapture: () => void;
   onCancelRun: () => void;
   onRetakeOne: (index: number) => void;
@@ -55,6 +60,7 @@ interface CameraStageProps {
   onRetakeSingle: () => void;
   onTakeAnotherSingle: () => void;
   onDownload: () => void;
+  onSave: () => void;
 }
 
 const ERROR_STATUSES: CameraStatus[] = ["denied", "unavailable", "busy", "unsupported", "error"];
@@ -127,6 +133,82 @@ function StageButton({
   );
 }
 
+function SaveMemoryButton({
+  onSave,
+  isSaving,
+  saveProgress,
+  saved,
+  cloudReady,
+  disabled,
+}: {
+  onSave: () => void;
+  isSaving: boolean;
+  saveProgress: number | null;
+  saved: boolean;
+  cloudReady: boolean;
+  disabled: boolean;
+}) {
+  const label = !cloudReady
+    ? "Cloud saving not set up"
+    : isSaving
+      ? `Saving… ${saveProgress ?? 0}%`
+      : saved
+        ? "Saved to Our Memories"
+        : "Save to Our Memories";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={disabled || isSaving || saved || !cloudReady}
+        className={cn(
+          "btn btn-sm w-full sm:w-auto",
+          saved
+            ? "border-gold/40 bg-gold/12 text-gold-soft"
+            : "border-gold/50 bg-gold/[0.08] text-gold-soft hover:border-gold/80 hover:bg-gold/[0.16]",
+        )}
+        title={
+          !cloudReady
+            ? "Add your Supabase URL and anon key to enable cloud saving"
+            : saved
+              ? "This keepsake is already in Our Memories"
+              : "Save this keepsake to Our Memories so you can see it on any device"
+        }
+      >
+        {isSaving ? (
+          <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+        ) : saved ? (
+          <Check size={16} aria-hidden="true" />
+        ) : (
+          <Heart size={16} aria-hidden="true" />
+        )}
+        {label}
+      </button>
+      {isSaving && (
+        <div className="w-full min-w-0 sm:basis-full">
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-cream/10"
+            role="progressbar"
+            aria-label="Uploading keepsake to Our Memories"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={saveProgress ?? 0}
+          >
+            <div
+              className="h-full rounded-full bg-gold transition-[width] duration-300"
+              style={{ width: `${Math.max(4, saveProgress ?? 0)}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-center text-[0.66rem] font-medium text-cream/50 sm:text-left">
+            Uploading your photos and finished keepsake — keep this tab open for a moment.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function CameraStage({
   mode,
   camera,
@@ -143,6 +225,10 @@ export default function CameraStage({
   flashKey,
   heartsKey,
   isDownloading,
+  isSaving,
+  saveProgress,
+  saved,
+  cloudReady,
   onCapture,
   onCancelRun,
   onRetakeOne,
@@ -152,6 +238,7 @@ export default function CameraStage({
   onRetakeSingle,
   onTakeAnotherSingle,
   onDownload,
+  onSave,
 }: CameraStageProps) {
   const isError = ERROR_STATUSES.includes(camera.status);
   const isBusy = isCapturing || countdown !== null;
@@ -235,7 +322,7 @@ export default function CameraStage({
                     <button
                       type="button"
                       onClick={() => onRetakeOne(index)}
-                      disabled={isDownloading}
+                      disabled={isDownloading || isSaving}
                       className="mt-1.5 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-[0.7rem] font-bold text-gold-soft/90 transition-colors hover:bg-gold/10 hover:text-gold disabled:opacity-50"
                     >
                       <RotateCcw size={12} aria-hidden="true" />
@@ -267,11 +354,19 @@ export default function CameraStage({
               )}
               {isDownloading ? "Painting your PNG…" : "Download strip PNG"}
             </button>
-            <StageButton onClick={onRetakeAll} disabled={isDownloading} className="w-full sm:w-auto">
+            <SaveMemoryButton
+              onSave={onSave}
+              isSaving={isSaving}
+              saveProgress={saveProgress}
+              saved={saved}
+              cloudReady={cloudReady}
+              disabled={isDownloading}
+            />
+            <StageButton onClick={onRetakeAll} disabled={isDownloading || isSaving} className="w-full sm:w-auto">
               <RefreshCw size={15} aria-hidden="true" />
               Retake all
             </StageButton>
-            <StageButton onClick={onTakeAnotherStrip} disabled={isDownloading} className="w-full sm:w-auto">
+            <StageButton onClick={onTakeAnotherStrip} disabled={isDownloading || isSaving} className="w-full sm:w-auto">
               <Plus size={16} aria-hidden="true" />
               Take another strip
             </StageButton>
@@ -331,11 +426,19 @@ export default function CameraStage({
               )}
               {isDownloading ? "Painting your PNG…" : "Download photo PNG"}
             </button>
-            <StageButton onClick={onRetakeSingle} disabled={isDownloading} className="w-full sm:w-auto">
+            <SaveMemoryButton
+              onSave={onSave}
+              isSaving={isSaving}
+              saveProgress={saveProgress}
+              saved={saved}
+              cloudReady={cloudReady}
+              disabled={isDownloading}
+            />
+            <StageButton onClick={onRetakeSingle} disabled={isDownloading || isSaving} className="w-full sm:w-auto">
               <RotateCcw size={15} aria-hidden="true" />
               Retake
             </StageButton>
-            <StageButton onClick={onTakeAnotherSingle} disabled={isDownloading} className="w-full sm:w-auto">
+            <StageButton onClick={onTakeAnotherSingle} disabled={isDownloading || isSaving} className="w-full sm:w-auto">
               <Plus size={16} aria-hidden="true" />
               Take another
             </StageButton>

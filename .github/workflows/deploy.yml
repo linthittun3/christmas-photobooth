@@ -34,6 +34,11 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          # Set these as repository Variables (Settings → Secrets and variables
+          # → Actions → Variables) or Secrets. Only the public URL and anon /
+          # publishable key are needed — never a service-role key.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
 
       - name: Disable Jekyll processing
         run: touch out/.nojekyll

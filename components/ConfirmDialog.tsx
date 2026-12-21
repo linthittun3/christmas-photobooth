@@ -12,6 +12,7 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  note?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -22,6 +23,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel = "Yes, delete it",
   cancelLabel = "Keep it",
+  note = "This only removes it from this browser tab.",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -80,9 +82,7 @@ export default function ConfirmDialog({
                 {confirmLabel}
               </button>
             </div>
-            <p className="mt-4 text-[0.64rem] font-medium text-forest/45">
-              This only removes it from this browser tab.
-            </p>
+            <p className="mt-4 text-[0.64rem] font-medium text-forest/45">{note}</p>
           </motion.div>
         </motion.div>
       )}

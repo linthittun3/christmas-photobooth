@@ -30,18 +30,39 @@ function triggerDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-/** Renders a full-resolution framed polaroid and downloads it as a PNG. */
-export async function exportSinglePng(photoDataUrl: string, meta: ExportMeta): Promise<void> {
+/** Paints a full-resolution framed polaroid and resolves to its PNG blob. */
+export async function renderSinglePngBlob(
+  photoDataUrl: string,
+  meta: ExportMeta,
+): Promise<Blob> {
   const canvas = document.createElement("canvas");
   await renderSingleToCanvas(canvas, photoDataUrl, { ...meta, scale: 1 });
-  const blob = await canvasToBlob(canvas);
+  return canvasToBlob(canvas);
+}
+
+/** Paints a full-resolution 1600 × 4700 strip and resolves to its PNG blob. */
+export async function renderStripPngBlob(
+  photoDataUrls: string[],
+  meta: ExportMeta,
+): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  await renderStripToCanvas(canvas, photoDataUrls, { ...meta, scale: 1 });
+  return canvasToBlob(canvas);
+}
+
+/** Saves an existing blob with the browser's normal download behaviour. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  triggerDownload(blob, filename);
+}
+
+/** Renders a full-resolution framed polaroid and downloads it as a PNG. */
+export async function exportSinglePng(photoDataUrl: string, meta: ExportMeta): Promise<void> {
+  const blob = await renderSinglePngBlob(photoDataUrl, meta);
   triggerDownload(blob, `christmas-together-photo-${fileStamp(meta.createdAt)}.png`);
 }
 
 /** Renders a full-resolution 1600 × 4700 photo strip and downloads it as a PNG. */
 export async function exportStripPng(photoDataUrls: string[], meta: ExportMeta): Promise<void> {
-  const canvas = document.createElement("canvas");
-  await renderStripToCanvas(canvas, photoDataUrls, { ...meta, scale: 1 });
-  const blob = await canvasToBlob(canvas);
+  const blob = await renderStripPngBlob(photoDataUrls, meta);
   triggerDownload(blob, `christmas-together-strip-${fileStamp(meta.createdAt)}.png`);
 }

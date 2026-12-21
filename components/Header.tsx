@@ -1,8 +1,18 @@
 "use client";
 
-import { Camera, Gift, Images, Music, Music2 } from "lucide-react";
+import {
+  Camera,
+  Gift,
+  Images,
+  LoaderCircle,
+  LockKeyhole,
+  LogOut,
+  Music,
+  Music2,
+} from "lucide-react";
 import HollyMark from "./HollyMark";
 import type { ChristmasMusicControls } from "@/hooks/useChristmasMusic";
+import type { AuthStatus } from "@/hooks/useAuth";
 import type { View } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +20,25 @@ interface HeaderProps {
   view: View;
   galleryCount: number;
   music: ChristmasMusicControls;
+  authStatus: AuthStatus;
+  email: string | null;
   onNavigate: (view: View) => void;
   onOpenGift: () => void;
+  onSignOut: () => void;
 }
 
-export default function Header({ view, galleryCount, music, onNavigate, onOpenGift }: HeaderProps) {
+export default function Header({
+  view,
+  galleryCount,
+  music,
+  authStatus,
+  email,
+  onNavigate,
+  onOpenGift,
+  onSignOut,
+}: HeaderProps) {
+  const isMember = authStatus === "member";
+
   return (
     <header className="site-header">
       <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
@@ -54,15 +78,15 @@ export default function Header({ view, galleryCount, music, onNavigate, onOpenGi
           <button
             type="button"
             className="nav-pill"
-            data-active={view === "gallery"}
+            data-active={view === "gallery" || view === "login"}
             aria-current={view === "gallery" ? "page" : undefined}
             onClick={() => onNavigate("gallery")}
-            title="Our Christmas Gallery"
+            title={isMember ? "Our Christmas Gallery" : "Sign in to Our Memories"}
           >
             <Images size={16} strokeWidth={2.2} aria-hidden="true" />
             <span className="hidden md:inline">Gallery</span>
             <span className="sr-only md:hidden">Gallery</span>
-            {galleryCount > 0 && (
+            {galleryCount > 0 && isMember && (
               <span
                 className={cn(
                   "inline-flex min-w-[1.15rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[0.6rem] font-bold leading-none",
@@ -119,6 +143,42 @@ export default function Header({ view, galleryCount, music, onNavigate, onOpenGi
             )}
             <span className="sr-only">{music.isPlaying ? "Music is playing" : "Music is off"}</span>
           </button>
+
+          {authStatus === "member" && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="nav-pill"
+              aria-label={`Sign out${email ? ` of ${email}` : ""}`}
+              title={`Signed in${email ? ` as ${email}` : ""} — sign out`}
+            >
+              <LogOut size={16} strokeWidth={2.2} aria-hidden="true" />
+              <span className="hidden lg:inline">Sign out</span>
+            </button>
+          )}
+
+          {(authStatus === "signedOut" || authStatus === "unauthorized") && (
+            <button
+              type="button"
+              onClick={() => onNavigate("login")}
+              className="nav-pill"
+              aria-label="Sign in to Our Memories"
+              title="Sign in to Our Memories"
+            >
+              <LockKeyhole size={16} strokeWidth={2.2} aria-hidden="true" />
+              <span className="hidden lg:inline">Sign in</span>
+            </button>
+          )}
+
+          {authStatus === "loading" && (
+            <span
+              className="inline-flex h-11 w-11 items-center justify-center text-cream/50"
+              aria-label="Checking your session"
+              title="Checking your session…"
+            >
+              <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
+            </span>
+          )}
         </nav>
       </div>
     </header>

@@ -4,11 +4,13 @@ import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Camera,
+  CloudOff,
   Download,
   Eye,
   Heart,
   Images,
   LoaderCircle,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -18,14 +20,18 @@ import Lightbox, { type LightboxTarget } from "./Lightbox";
 import { FILTER_MAP } from "@/lib/filters";
 import { FRAME_MAP } from "@/lib/frames";
 import { exportSinglePng, exportStripPng } from "@/lib/download";
+import type { GalleryStatus } from "@/hooks/useMemories";
 import type { Photo, StripGroup } from "@/lib/types";
 import { formatShortDate, formatTime, pluralize } from "@/lib/utils";
 
 interface GalleryViewProps {
   photos: Photo[];
+  status: GalleryStatus;
+  error: string | null;
+  onRefresh: () => void;
   onGoStudio: () => void;
-  onDeletePhoto: (photoId: string) => void;
-  onDeleteStrip: (stripId: string) => void;
+  onDeletePhoto: (photoId: string) => Promise<void> | void;
+  onDeleteStrip: (stripId: string) => Promise<void> | void;
   onNotify: (message: string, tone?: "success" | "error") => void;
 }
 
@@ -34,8 +40,53 @@ type ConfirmState =
   | { kind: "photo"; photo: Photo }
   | null;
 
+function GallerySkeleton() {
+  return (
+    <div className="mt-10 space-y-14" aria-busy="true" aria-live="polite">
+      <p className="sr-only">Loading your memories…</p>
+
+      <section>
+        <div className="h-3 w-28 animate-pulse rounded-full bg-cream/10" />
+        <div className="mt-3 h-8 w-56 animate-pulse rounded-full bg-cream/10" />
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(172px,1fr))] sm:gap-5">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={`strip-skeleton-${index}`} className="keepsake-card p-2.5 sm:p-3.5">
+              <div
+                className="w-full animate-pulse rounded-[1rem] bg-[linear-gradient(160deg,rgba(255,248,237,0.18),rgba(255,248,237,0.05))]"
+                style={{ aspectRatio: "1600 / 4700" }}
+              />
+              <div className="mt-3 h-3 w-2/3 animate-pulse rounded-full bg-cream/10" />
+              <div className="mt-2 h-2.5 w-1/2 animate-pulse rounded-full bg-cream/10" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="h-3 w-24 animate-pulse rounded-full bg-cream/10" />
+        <div className="mt-3 h-8 w-52 animate-pulse rounded-full bg-cream/10" />
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-5 xl:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <div key={`photo-skeleton-${index}`} className="keepsake-card p-2.5 sm:p-3.5">
+              <div
+                className="w-full animate-pulse rounded-[1rem] bg-[linear-gradient(160deg,rgba(255,248,237,0.16),rgba(255,248,237,0.05))]"
+                style={{ aspectRatio: "1400 / 1600" }}
+              />
+              <div className="mt-3 h-3 w-2/3 animate-pulse rounded-full bg-cream/10" />
+              <div className="mt-2 h-2.5 w-1/2 animate-pulse rounded-full bg-cream/10" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function GalleryView({
   photos,
+  status,
+  error,
+  onRefresh,
   onGoStudio,
   onDeletePhoto,
   onDeleteStrip,
@@ -99,8 +150,8 @@ export default function GalleryView({
           },
         );
         onNotify("Your strip PNG is ready — check your downloads.");
-      } catch (error) {
-        console.error("Strip download failed:", error);
+      } catch (downloadError) {
+        console.error("Strip download failed:", downloadError);
         onNotify("We couldn't save that PNG just now. Please try again.", "error");
       } finally {
         setBusyKey(null);
@@ -121,8 +172,8 @@ export default function GalleryView({
           createdAt: photo.createdAt,
         });
         onNotify("Your polaroid PNG is ready — check your downloads.");
-      } catch (error) {
-        console.error("Photo download failed:", error);
+      } catch (downloadError) {
+        console.error("Photo download failed:", downloadError);
         onNotify("We couldn't save that PNG just now. Please try again.", "error");
       } finally {
         setBusyKey(null);
@@ -138,13 +189,21 @@ export default function GalleryView({
 
   const handleConfirmDelete = () => {
     if (!confirm) return;
-    if (confirm.kind === "strip") onDeleteStrip(confirm.group.stripId);
-    else onDeletePhoto(confirm.photo.id);
+    const target = confirm;
     setConfirm(null);
     setLightboxTarget(null);
+
+    if (target.kind === "strip") {
+      void Promise.resolve(onDeleteStrip(target.group.stripId));
+    } else {
+      void Promise.resolve(onDeletePhoto(target.photo.id));
+    }
   };
 
   const isEmpty = photos.length === 0;
+  const isInitialLoading = status === "loading" && isEmpty;
+  const hasError = status === "error" && isEmpty;
+  const isRefreshing = status === "loading" && !isEmpty;
 
   return (
     <div className="relative mx-auto w-full max-w-[1320px] px-4 pb-20 pt-7 sm:px-6 lg:px-8 lg:pt-10">
@@ -160,8 +219,8 @@ export default function GalleryView({
             <span className="font-script text-[1.18em] font-normal italic text-gold-soft">keepsakes.</span>
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-cream/60">
-            Every photo you take lands here for this browser session — preview it, download it, or let it
-            go. Nothing is ever uploaded.
+            Every keepsake you save to Our Memories appears here — on both of your phones, laptops
+            and browsers, ready whenever you want to come back to it.
           </p>
         </div>
 
@@ -178,6 +237,16 @@ export default function GalleryView({
               </span>
             </>
           )}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+            className="icon-btn border-gold/25 bg-cream/[0.05] text-cream/75 hover:border-gold/55 hover:text-gold-soft"
+            aria-label="Refresh our memories"
+            title="Refresh our memories"
+          >
+            <RefreshCw size={16} className={isRefreshing ? "animate-spin" : undefined} aria-hidden="true" />
+          </button>
           <button type="button" onClick={onGoStudio} className="btn btn-primary btn-sm">
             <Camera size={16} aria-hidden="true" />
             {isEmpty ? "Open the photobooth" : "Take more photos"}
@@ -185,8 +254,54 @@ export default function GalleryView({
         </div>
       </div>
 
+      {/* Refresh failed while older photos are still on screen */}
+      {status === "error" && !isEmpty && (
+        <div
+          role="alert"
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-berry/35 bg-berry/[0.08] px-4 py-3 text-[0.78rem] font-semibold text-[#f3c4c4]"
+        >
+          <span>
+            {error ?? "We couldn’t refresh Our Memories just now. Showing the last loaded photos."}
+          </span>
+          <button type="button" onClick={onRefresh} className="btn btn-gold btn-sm">
+            <RefreshCw size={14} aria-hidden="true" />
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* Loading */}
+      {isInitialLoading && <GallerySkeleton />}
+
+      {/* Error */}
+      {hasError && (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto mt-10 max-w-2xl rounded-[2rem] border border-berry/35 bg-berry/[0.08] px-6 py-12 text-center backdrop-blur-sm sm:px-10"
+        >
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-berry/40 bg-berry/15 text-[#f0b3b3]">
+            <CloudOff size={22} aria-hidden="true" />
+          </span>
+          <h2 className="mt-5 font-serif text-[2rem] font-semibold leading-tight text-cream">
+            We couldn’t open{" "}
+            <span className="font-script text-[1.1em] font-normal italic text-gold-soft">
+              Our Memories.
+            </span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-cream/65">
+            {error ?? "Something got in the way of the cloud gallery. Your photos are still safe."}
+          </p>
+          <button type="button" onClick={onRefresh} className="btn btn-gold btn-sm mt-6">
+            <RefreshCw size={15} aria-hidden="true" />
+            Try again
+          </button>
+        </motion.div>
+      )}
+
       {/* Empty state */}
-      {isEmpty ? (
+      {status !== "loading" && !hasError && isEmpty && (
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -220,14 +335,15 @@ export default function GalleryView({
           </div>
 
           <h2 className="relative mt-7 font-serif text-[2rem] font-semibold leading-[1.02] text-cream sm:text-[2.4rem]">
-            Your gallery is waiting for its{" "}
+            Our cloud gallery is waiting for its{" "}
             <span className="font-script text-[1.1em] font-normal italic text-gold-soft">
               first little moment.
             </span>
           </h2>
           <p className="relative mx-auto mt-3 max-w-md text-sm leading-relaxed text-cream/60">
-            Snap a single polaroid or a classic four-photo strip, and your keepsakes will gather here —
-            ready to preview, download and treasure.
+            Snap a single polaroid or a classic four-photo strip, then press{" "}
+            <span className="font-semibold text-cream/80">Save to Our Memories</span>. It will wait
+            here for both of you, on any device.
           </p>
           <button type="button" onClick={onGoStudio} className="btn btn-primary relative mt-7 px-7">
             <Camera size={18} aria-hidden="true" />
@@ -237,7 +353,10 @@ export default function GalleryView({
             it only takes a second to start something sweet
           </p>
         </motion.div>
-      ) : (
+      )}
+
+      {/* Gallery */}
+      {!isEmpty && (
         <div className="mt-10 space-y-14">
           {/* ----------------------------- Strips ----------------------------- */}
           {stripGroups.length > 0 && (
@@ -307,6 +426,11 @@ export default function GalleryView({
                             <p className="mt-0.5 truncate text-[0.64rem] font-medium text-cream/45">
                               {FRAME_MAP[group.frameId].shortName} · {FILTER_MAP[group.filterId].name}
                             </p>
+                            {group.footer.trim() && (
+                              <p className="mt-1 truncate text-[0.62rem] italic text-cream/40">
+                                “{group.footer}”
+                              </p>
+                            )}
                           </div>
                           <div className="flex shrink-0 items-center justify-end gap-1.5">
                             <button
@@ -364,7 +488,7 @@ export default function GalleryView({
               <p className="max-w-sm text-xs leading-relaxed text-cream/45">
                 {stripGroups.length > 0
                   ? "Every shot from your strips lives here too — ready for its own solo download."
-                  : "Every snapshot you take appears here as its own framed polaroid."}
+                  : "Every snapshot you save appears here as its own framed polaroid."}
               </p>
             </div>
 
@@ -425,6 +549,11 @@ export default function GalleryView({
                           <p className="mt-0.5 truncate text-[0.64rem] font-medium text-cream/45">
                             {FRAME_MAP[photo.frameId].shortName} · {FILTER_MAP[photo.filterId].name}
                           </p>
+                          {photo.footer.trim() && (
+                            <p className="mt-1 truncate text-[0.62rem] italic text-cream/40">
+                              “{photo.footer}”
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 items-center justify-end gap-1.5">
                           <button
@@ -486,11 +615,12 @@ export default function GalleryView({
         title={confirm?.kind === "strip" ? "Let this strip go?" : "Let this photo go?"}
         message={
           confirm?.kind === "strip"
-            ? "All four photos in this strip will be removed from your gallery. You won’t be able to get them back."
+            ? "This whole strip will be deleted from Our Memories for both of you — photos and files. You won’t be able to get it back."
             : confirmPhotoInStrip
-              ? "This shot is part of a photo strip. Deleting it removes the complete strip — the other three photos will stay in your gallery as individual polaroids."
-              : "This polaroid will be removed from your gallery. You won’t be able to get it back."
+              ? "This shot belongs to a photo strip memory. Deleting it removes the whole strip for both of you — all four photos and the saved print."
+              : "This polaroid will be deleted from Our Memories for both of you. You won’t be able to get it back."
         }
+        note="This removes it from the cloud gallery on every device."
         confirmLabel={confirm?.kind === "strip" ? "Delete strip" : "Delete photo"}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm(null)}

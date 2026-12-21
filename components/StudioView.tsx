@@ -44,6 +44,10 @@ interface StudioViewProps {
   flashKey: number;
   heartsKey: number;
   isDownloading: boolean;
+  isSaving: boolean;
+  saveProgress: number | null;
+  saved: boolean;
+  cloudReady: boolean;
   onCapture: () => void;
   onCancelRun: () => void;
   onRetakeOne: (index: number) => void;
@@ -53,6 +57,7 @@ interface StudioViewProps {
   onRetakeSingle: () => void;
   onTakeAnotherSingle: () => void;
   onDownload: () => void;
+  onSave: () => void;
 }
 
 function SectionTitle({
@@ -101,6 +106,10 @@ export default function StudioView({
   flashKey,
   heartsKey,
   isDownloading,
+  isSaving,
+  saveProgress,
+  saved,
+  cloudReady,
   onCapture,
   onCancelRun,
   onRetakeOne,
@@ -110,8 +119,9 @@ export default function StudioView({
   onRetakeSingle,
   onTakeAnotherSingle,
   onDownload,
+  onSave,
 }: StudioViewProps) {
-  const settingsLocked = isCapturing || isDownloading;
+  const settingsLocked = isCapturing || isDownloading || isSaving;
   const footerLength = footer.length;
   const isDefaultFooter = footer === "OUR LITTLE CHRISTMAS MOMENT ♡";
 
@@ -136,7 +146,7 @@ export default function StudioView({
           </p>
           <div className="hidden w-fit shrink-0 items-center gap-2 rounded-full border border-gold/20 bg-cream/[0.04] px-3.5 py-1.5 text-[0.66rem] font-semibold text-cream/60 backdrop-blur-sm md:inline-flex">
             <ShieldCheck size={13} className="text-gold-soft" aria-hidden="true" />
-            Nothing is uploaded — it all stays on this device
+            Private by default — saving to Our Memories is your choice
           </div>
         </div>
       </div>
@@ -165,6 +175,10 @@ export default function StudioView({
             flashKey={flashKey}
             heartsKey={heartsKey}
             isDownloading={isDownloading}
+            isSaving={isSaving}
+            saveProgress={saveProgress}
+            saved={saved}
+            cloudReady={cloudReady}
             onCapture={onCapture}
             onCancelRun={onCancelRun}
             onRetakeOne={onRetakeOne}
@@ -174,13 +188,14 @@ export default function StudioView({
             onRetakeSingle={onRetakeSingle}
             onTakeAnotherSingle={onTakeAnotherSingle}
             onDownload={onDownload}
+            onSave={onSave}
           />
 
           {/* Little reassurance strip under the stage */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-2 text-center text-[0.7rem] font-medium text-cream/45 sm:justify-between sm:text-left">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck size={13} className="text-gold-soft/75" aria-hidden="true" />
-              Photos live in this browser tab only. Leaving the booth switches the camera off.
+              Photos stay on this device until you press “Save to Our Memories.” Leaving the booth switches the camera off.
             </span>
             <span className="hidden font-script text-lg leading-none text-gold-soft/65 sm:inline">
               made with love, just for two

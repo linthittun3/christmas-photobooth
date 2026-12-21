@@ -1829,6 +1829,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.decoding = "async";
+    // Signed Supabase URLs are cross-origin; asking for CORS keeps the canvas
+    // untainted so pixel filters and PNG exports keep working.
+    if (/^https?:/i.test(src)) image.crossOrigin = "anonymous";
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error("We couldn't load one of the photos."));
     image.src = src;
