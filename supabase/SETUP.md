@@ -104,6 +104,28 @@ in with one of the allowlisted accounts.
    inlines them into the static export under the `/christmas-photobooth/` base
    path. No server is needed.
 
+## Troubleshooting
+
+- **`permission denied for table couple_members` or `permission denied for table photos`** — the `authenticated` role is missing table grants. Re-run `supabase/schema.sql` (it is idempotent) or run the grant statements below in the SQL Editor:
+
+  ```sql
+  grant usage on schema public to authenticated;
+  revoke all on table public.couple_members from anon, authenticated;
+  grant select on table public.couple_members to authenticated;
+  revoke all on table public.photos from anon, authenticated;
+  grant select, insert, update, delete on table public.photos to authenticated;
+  revoke all on function public.is_couple_member() from public, anon;
+  grant execute on function public.is_couple_member() to authenticated;
+  ```
+
+- **“This account isn’t on the couple allowlist yet”** — make sure the signed-in user’s UUID has a row in `public.couple_members`:
+
+  ```sql
+  select user_id, email, display_name from public.couple_members;
+  ```
+
+- **`row-level security policy` errors while saving** — confirm the signed-in user is in `couple_members` and that `couple-memories` is a **Private** bucket with the policies from `schema.sql`.
+
 ## 9. Quick verification checklist
 
 - [ ] Signing in with a wrong password shows a friendly error.

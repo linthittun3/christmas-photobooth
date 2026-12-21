@@ -16,6 +16,14 @@ create table if not exists public.couple_members (
 
 alter table public.couple_members enable row level security;
 
+-- Table grants: RLS decides which rows a member can see, but the authenticated
+-- role still needs explicit SQL privileges on the table. Some projects don't
+-- inherit default grants when a table is created from the SQL editor.
+grant usage on schema public to authenticated;
+
+revoke all on table public.couple_members from anon, authenticated;
+grant select on table public.couple_members to authenticated;
+
 -- A signed-in user may only check their own invite. Adding or removing members
 -- is deliberately not possible from the client — use the SQL editor below.
 drop policy if exists "members can read their own invite" on public.couple_members;
@@ -70,6 +78,10 @@ create index if not exists photos_created_at_idx on public.photos (created_at de
 create index if not exists photos_user_id_idx on public.photos (user_id);
 
 alter table public.photos enable row level security;
+
+-- Table grants (RLS still restricts every row to allowlisted couple members).
+revoke all on table public.photos from anon, authenticated;
+grant select, insert, update, delete on table public.photos to authenticated;
 
 -- Both allowlisted accounts share one collection: any member can read every
 -- memory, add their own, and delete memories the couple no longer wants.
